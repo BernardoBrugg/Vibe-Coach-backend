@@ -1,0 +1,62 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- AQUI ESTÃO OS MODELOS QUE FALTAVAM ---
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  name           String
+  currentBalance Decimal  @default(0) // Saldo Atual
+  monthlyIncome  Decimal? // Renda Mensal
+  fixedExpenses  Decimal? // Custos Fixos
+  
+  goals          Goal[]
+  transactions   Transaction[]
+}
+
+model Goal {
+  id           String  @id @default(uuid())
+  title        String
+  targetAmount Decimal
+  userId       String
+  user         User    @relation(fields: [userId], references: [id])
+}
+
+// Adicione isso no final do arquivo, ou substitua o model Transaction existente
+
+// Opções fixas para o Tipo
+enum TransactionType {
+  INCOME   // Entrada (Salário, Venda)
+  EXPENSE  // Saída (Gasto)
+}
+
+// Opções fixas para a Frequência
+enum Frequency {
+  PONTUAL  // Aconteceu só uma vez
+  MENSAL   // Todo mês (Netflix, Aluguel)
+  ANUAL    // Todo ano (IPTU, Seguro)
+}
+
+model Transaction {
+  id          String   @id @default(uuid())
+  title       String   // Nome do gasto (ex: "Almoço", "Salário")
+  amount      Decimal  // O valor
+  category    String   // "Comida", "Transporte", "Lazer"
+  date        DateTime @default(now()) // Data da transação
+  
+  // Aqui entram os campos novos que você pediu
+  type        TransactionType      @default(EXPENSE) 
+  frequency   Frequency            @default(PONTUAL)
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+}
