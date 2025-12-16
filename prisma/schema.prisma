@@ -9,18 +9,16 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// --- AQUI ESTÃO OS MODELOS QUE FALTAVAM ---
-
 model User {
   id             String   @id @default(uuid())
   email          String   @unique
   name           String
-  currentBalance Decimal  @default(0) // Saldo Atual
-  monthlyIncome  Decimal? // Renda Mensal
-  fixedExpenses  Decimal? // Custos Fixos
+  currentBalance Decimal  @default(0)
+  monthlyIncome  Decimal?
+  fixedExpenses  Decimal?
   
-  goals          Goal[]
-  transactions   Transaction[]
+  goals        Goal[]
+  transactions Transaction[]
 }
 
 model Goal {
@@ -28,35 +26,33 @@ model Goal {
   title        String
   targetAmount Decimal
   userId       String
-  user         User    @relation(fields: [userId], references: [id])
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// Adicione isso no final do arquivo, ou substitua o model Transaction existente
-
-// Opções fixas para o Tipo
 enum TransactionType {
-  INCOME   // Entrada (Salário, Venda)
-  EXPENSE  // Saída (Gasto)
+  INCOME
+  EXPENSE
 }
 
-// Opções fixas para a Frequência
 enum Frequency {
-  PONTUAL  // Aconteceu só uma vez
-  MENSAL   // Todo mês (Netflix, Aluguel)
-  ANUAL    // Todo ano (IPTU, Seguro)
+  UNIQUE
+  WEEKLY
+  MONTHLY
+  TRIMESTERLY
+  SEMESTERLY
+  ANNUAL
 }
 
 model Transaction {
-  id          String   @id @default(uuid())
-  title       String   // Nome do gasto (ex: "Almoço", "Salário")
-  amount      Decimal  // O valor
-  category    String   // "Comida", "Transporte", "Lazer"
-  date        DateTime @default(now()) // Data da transação
+  id       String   @id @default(uuid())
+  title    String
+  amount   Decimal
+  category String
+  date     DateTime @default(now())
   
-  // Aqui entram os campos novos que você pediu
-  type        TransactionType      @default(EXPENSE) 
-  frequency   Frequency            @default(PONTUAL)
+  type      TransactionType @default(EXPENSE) 
+  frequency Frequency       @default(UNIQUE)
 
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

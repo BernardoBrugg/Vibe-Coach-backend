@@ -1,14 +1,25 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { ChatModule } from './chat/chat.module';
+import { GoalsModule } from './goals/goals.module';
 import { PrismaModule } from './prisma/prisma.module';
-import { ChatModule } from './chat/chat.module';  
-import { UsersModule } from './users/users.module'; 
 import { TransactionsModule } from './transactions/transactions.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
-  imports: [ChatModule, UsersModule, TransactionsModule, PrismaModule],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
+    ChatModule,
+    GoalsModule,
+    PrismaModule,
+    TransactionsModule,
+    UsersModule,
+  ],
   controllers: [AppController],
-  providers: [AppService], 
+  providers: [AppService],
 })
 export class AppModule {}
