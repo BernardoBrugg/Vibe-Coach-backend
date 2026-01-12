@@ -2,6 +2,19 @@
 
 This module handles authentication using Google Sign-In and JWT sessions.
 
+## Protection
+All routes are protected by default using a global JWT Guard.
+
+To make a route public (bypass authentication), use the `@Public()` decorator:
+
+```typescript
+import { Public } from '../auth/public.decorator';
+
+@Public()
+@Get('public-route')
+findAll() { ... }
+```
+
 ## Endpoints
 
 ### POST /auth/google

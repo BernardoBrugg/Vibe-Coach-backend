@@ -11,6 +11,10 @@ The project follows a modular architecture using NestJS:
 - **Goals Module**: Manages financial goals.
 - **Chat Module**: AI integration for financial coaching.
 
+## Authentication
+This project uses **Google Sign-In** and **JWT Sessions**.
+All API routes are protected by default. You must provide a valid `Authorization: Bearer <token>` header to access them, unless the route is marked as `@Public()`.
+
 ## Setup
 
 1.  **Install Dependencies**:
