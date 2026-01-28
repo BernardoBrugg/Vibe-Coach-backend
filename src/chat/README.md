@@ -1,44 +1,38 @@
-# Chat Module (AI Financial Coach)
+# Chat Module (Vibe Coach AI)
 
-This module integrates with Google's Gemini AI to provide personalized financial advice based on the user's actual data.
+This module integrates with Google Gemini AI to provide personalized financial advice based on the user's real-time data.
 
-## Features
+## Backend Changes (migration to Firebase)
 
-- **Generate Advice**: Sends user data and a specific question to the AI model to get a tailored response.
-
-## Logic
-
-1.  **Data Aggregation**: When a chat request is received, the service fetches the user's transaction history.
-2.  **Context Building**: It calculates:
-    - **Current Balance**: From the user profile.
-    - **Monthly Fixed Costs**: Sum of transactions with `frequency: MONTHLY` and `type: EXPENSE`.
-    - **Recent Spending**: The last 5 transactions with `frequency: UNIQUE` and `type: EXPENSE`.
-3.  **Prompt Engineering**: Constructs a prompt including this financial context and the user's message.
-4.  **AI Interaction**: Calls the Gemini API (`gemini-flash-latest`) to generate a friendly, helpful response.
+- **Data Fetching**: Now fetches User and Transaction data directly from Firestore collections (`users` and `transactions`) to construct the AI context.
+- **Logic**: Filters transactions manually to calculate "Monthly Fixed Costs" and "Last 5 One-Time Expenses" to feed into the prompt.
 
 ## Endpoints
 
-- `POST /chat`: Send a message to the AI coach and receive a response.
+### `POST /chat`
+Sends a message to the AI coach.
 
-## JSON Payloads
+- **Body**:
+  ```json
+  {
+    "userId": "firestore-doc-id",
+    "message": "Can I afford to buy a new phone?"
+  }
+  ```
+- **Process**:
+  1. Backend fetches User profile (balance).
+  2. Backend fetches User's transactions.
+  3. Calculates financial context.
+  4. Sends prompt + user message to Gemini.
+  5. Returns advice.
 
-### Send Message
-
-```json
-{
-  "userId": "user-uuid",
-  "message": "How can I save more?"
-}
-```
-
-### Success Response
-
-```json
-{
-  "response": "Based on your current balance of $5000.00 and monthly fixed costs of $2000.00, consider reducing one-time expenses like unnecessary purchases. Here are some tips..."
-}
-```
+- **Response**:
+  ```json
+  {
+    "response": "Based on your current balance of 500 and recent expenses..."
+  }
+  ```
 
 ## Configuration
 
-- Requires `GEMINI_API_KEY` in the `.env` file.
+Requires valid `GEMINI_API_KEY` in `.env`.

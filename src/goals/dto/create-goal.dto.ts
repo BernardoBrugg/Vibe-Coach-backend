@@ -1,4 +1,4 @@
-import { IsString, IsNumber, IsUUID } from 'class-validator';
+import { IsString, IsNumber, IsOptional } from 'class-validator';
 
 export class CreateGoalDto {
   @IsString()
@@ -7,6 +7,7 @@ export class CreateGoalDto {
   @IsNumber()
   targetAmount: number;
 
-  @IsUUID()
+  @IsString()
+  @IsOptional()
   userId: string;
 }

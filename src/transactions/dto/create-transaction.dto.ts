@@ -6,7 +6,8 @@ import {
   IsOptional,
   IsDateString,
 } from 'class-validator';
-import { TransactionType, Frequency } from '@prisma/client';
+import { TransactionType } from '../enums/transaction-type.enum';
+import { Frequency } from '../enums/frequency.enum';
 
 export class CreateTransactionDto {
   @IsString()
@@ -28,6 +29,7 @@ export class CreateTransactionDto {
   @IsEnum(Frequency)
   frequency: Frequency;
 
+  @IsOptional()
   @IsUUID()
   userId: string;
 }

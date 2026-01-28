@@ -1,59 +1,36 @@
 # Users Module
 
-This module manages user data, including their profile and current financial balance.
+This module manages User data, including profiles and balances.
 
-## Features
+## Backend Changes (migration to Firebase)
 
-- **Create User**: Registers a new user with an initial balance (default 0).
-- **Get All Users**: Retrieves a list of all registered users.
-- **Get User by ID**: Retrieves details of a specific user.
-- **Update User**: Updates user information (email, name, monthly income, fixed expenses).
-- **Delete User**: Removes a user and all associated data (transactions, goals) via database cascade.
-
-## Logic
-
-- The `currentBalance` is automatically updated when transactions are created, updated, or deleted via the Transactions module.
-- `monthlyIncome` and `fixedExpenses` are optional fields that can be used for financial analysis.
+- **Database**: Now uses **Firestore** instead of PostgreSQL/Prisma.
+- **Data Model**:
+  - `id`: Auto-generated string by Firestore (document ID).
+  - `currentBalance`: Stored as a `number` (previously `Decimal` in Prisma).
+  - `monthlyIncome`: Stored as a `number`.
+  - `fixedExpenses`: Stored as a `number`.
 
 ## Endpoints
 
-- `POST /users`: Create a new user.
-- `GET /users`: List all users.
-- `GET /users/:id`: Get a user by ID.
-- `PATCH /users/:id`: Update a user.
-- `DELETE /users/:id`: Delete a user.
+### `POST /users`
+Creates a new user.
+- **Body**: `{ email, name, monthlyIncome?, fixedExpenses? }`
+- **Returns**: Created User object.
 
-## JSON Payloads
+### `GET /users/:id`
+Retrieves a user by their Firestore Document ID.
 
-### Create User
+### `GET /users`
+Retrieves all users.
 
-```json
-{
-  "email": "user@example.com",
-  "name": "User Name",
-  "monthlyIncome": 5000.0,
-  "fixedExpenses": 2000.0
-}
-```
+### `PATCH /users/:id`
+Updates user details.
 
-### Update User
+### `DELETE /users/:id`
+Removes a user.
 
-```json
-{
-  "name": "New Name",
-  "monthlyIncome": 6000.0
-}
-```
+## Frontend Usage
 
-### Success Response (Create/Get)
-
-```json
-{
-  "id": "user-uuid",
-  "email": "user@example.com",
-  "name": "User Name",
-  "currentBalance": 0.0,
-  "monthlyIncome": 5000.0,
-  "fixedExpenses": 2000.0
-}
-```
+- Expect `currentBalance` and other monetary values to be standard Javascript `numbers`, not strings.
+- Pass the `userId` (Firestore Doc ID) when creating goals or transactions.

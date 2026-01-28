@@ -14,4 +14,8 @@ export class CreateUserDto {
   @IsOptional()
   @IsNumber()
   fixedExpenses?: number;
+
+  @IsOptional()
+  @IsString()
+  password?: string;
 }
