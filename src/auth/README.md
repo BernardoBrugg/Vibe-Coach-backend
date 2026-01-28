@@ -2,7 +2,13 @@
 
 This module handles authentication using Google Sign-In and JWT sessions.
 
+## Backend Changes (migration to Firebase)
+
+- **Database**: Uses **Firestore**.
+- **User Creation**: Checks or creates users in the `users` Firestore collection upon Google Login.
+
 ## Protection
+
 All routes are protected by default using a global JWT Guard.
 
 To make a route public (bypass authentication), use the `@Public()` decorator:
@@ -70,4 +76,4 @@ Registers a new user after they have been verified by Google (or purely manual i
 
 ## Setup
 
-Ensure `GOOGLE_CLIENT_ID` and `JWT_SECRET` are set in your `.env` file.
+Ensure `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` and `JWT_SECRET` are set in your `.env` file.

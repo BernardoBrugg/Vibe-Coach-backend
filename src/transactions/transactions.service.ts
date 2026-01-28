@@ -1,82 +1,99 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { Injectable, Inject, BadRequestException } from '@nestjs/common';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
-import { TransactionType } from '@prisma/client';
+import { UpdateTransactionDto } from './dto/update-transaction.dto';
+import { Firestore } from 'firebase-admin/firestore';
+import { TransactionType } from './enums/transaction-type.enum'; // We need to define this enum or import it if compatible
+
+// Assuming TransactionType was imported from @prisma/client, we need to redefine it or use strings.
+// Let's assume we create a local enum or use strings. For now I will redefine usage.
 
 @Injectable()
 export class TransactionsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(@Inject('FIRESTORE') private firestore: Firestore) {}
+
+  private get collection() {
+    return this.firestore.collection('transactions');
+  }
 
   async create(createTransactionDto: CreateTransactionDto) {
     const { userId, amount, type } = createTransactionDto;
 
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new BadRequestException('User not found');
+    return await this.firestore.runTransaction(async (t) => {
+      const userRef = this.firestore.collection('users').doc(userId);
+      const userDoc = await t.get(userRef);
 
-    return await this.prisma.$transaction(async (tx) => {
-      const transaction = await tx.transaction.create({
-        data: createTransactionDto,
-      });
+      if (!userDoc.exists) throw new BadRequestException('User not found');
+      const userData = userDoc.data();
 
+      const newRef = this.collection.doc();
+      const transactionData = {
+        id: newRef.id,
+        ...createTransactionDto,
+        date: new Date().toISOString(), // Store as ISO string or Timestamp
+      };
+
+      const currentBalance = Number(userData?.currentBalance || 0);
       const newBalance =
-        type === TransactionType.INCOME
-          ? Number(user.currentBalance) + Number(amount)
-          : Number(user.currentBalance) - Number(amount);
+        type === TransactionType.INCOME // Assuming string enum matches
+          ? currentBalance + Number(amount)
+          : currentBalance - Number(amount);
 
-      await tx.user.update({
-        where: { id: userId },
-        data: { currentBalance: newBalance },
-      });
+      t.set(newRef, transactionData);
+      t.update(userRef, { currentBalance: newBalance });
 
-      return transaction;
+      return transactionData;
     });
   }
 
   async findAll(userId: string) {
-    return this.prisma.transaction.findMany({
-      where: { userId },
-      orderBy: { date: 'desc' },
+    const snapshot = await this.collection.where('userId', '==', userId).get();
+    const transactions = snapshot.docs.map((doc) => doc.data());
+    return transactions.sort((a, b) => {
+      const dateA = new Date((a.date as string | number | Date) || 0).getTime();
+      const dateB = new Date((b.date as string | number | Date) || 0).getTime();
+      return dateB - dateA;
     });
   }
 
   async findOne(id: string) {
-    const transaction = await this.prisma.transaction.findUnique({
-      where: { id },
-    });
-    if (!transaction) throw new BadRequestException('Transaction not found');
-    return transaction;
+    const doc = await this.collection.doc(id).get();
+    if (!doc.exists) throw new BadRequestException('Transaction not found');
+    return doc.data();
   }
 
-  async update(id: string, updateTransactionDto: any) {
-    // Note: For a real financial app, updating amount/type requires complex balance recalculation.
-    // Here we implement a safe update: we revert the old transaction's effect and apply the new one.
+  async update(id: string, updateTransactionDto: UpdateTransactionDto) {
+    return await this.firestore.runTransaction(async (t) => {
+      const txRef = this.collection.doc(id);
+      const txDoc = await t.get(txRef);
+      if (!txDoc.exists) throw new BadRequestException('Transaction not found');
 
-    return await this.prisma.$transaction(async (tx) => {
-      const oldTransaction = await tx.transaction.findUnique({ where: { id } });
+      const oldTransaction = txDoc.data() as CreateTransactionDto & {
+        id: string;
+      };
       if (!oldTransaction)
-        throw new BadRequestException('Transaction not found');
+        throw new BadRequestException('Transaction data error');
 
-      const user = await tx.user.findUnique({
-        where: { id: oldTransaction.userId },
-      });
-      if (!user) throw new BadRequestException('User not found');
+      const userRef = this.firestore
+        .collection('users')
+        .doc(oldTransaction.userId);
+      const userDoc = await t.get(userRef);
+      if (!userDoc.exists) throw new BadRequestException('User not found');
+      const userData = userDoc.data();
 
       // 1. Revert old transaction effect on balance
-      let balanceAfterRevert = Number(user.currentBalance);
+      let balanceAfterRevert = Number(userData?.currentBalance || 0);
       if (oldTransaction.type === TransactionType.INCOME) {
         balanceAfterRevert -= Number(oldTransaction.amount);
       } else {
         balanceAfterRevert += Number(oldTransaction.amount);
       }
 
-      // 2. Prepare new data (merge old with updates)
       const newType = updateTransactionDto.type || oldTransaction.type;
       const newAmount =
         updateTransactionDto.amount !== undefined
           ? Number(updateTransactionDto.amount)
           : Number(oldTransaction.amount);
 
-      // 3. Apply new transaction effect
       let finalBalance = balanceAfterRevert;
       if (newType === TransactionType.INCOME) {
         finalBalance += newAmount;
@@ -84,42 +101,40 @@ export class TransactionsService {
         finalBalance -= newAmount;
       }
 
-      // 4. Update User and Transaction
-      await tx.user.update({
-        where: { id: user.id },
-        data: { currentBalance: finalBalance },
-      });
+      t.update(userRef, { currentBalance: finalBalance });
+      t.update(txRef, { ...updateTransactionDto });
 
-      return tx.transaction.update({
-        where: { id },
-        data: updateTransactionDto,
-      });
+      return { ...oldTransaction, ...updateTransactionDto };
     });
   }
 
   async remove(id: string) {
-    return await this.prisma.$transaction(async (tx) => {
-      const transaction = await tx.transaction.findUnique({ where: { id } });
-      if (!transaction) throw new BadRequestException('Transaction not found');
+    return await this.firestore.runTransaction(async (t) => {
+      const txRef = this.collection.doc(id);
+      const txDoc = await t.get(txRef);
+      if (!txDoc.exists) throw new BadRequestException('Transaction not found');
 
-      const user = await tx.user.findUnique({
-        where: { id: transaction.userId },
-      });
-      if (user) {
-        let newBalance = Number(user.currentBalance);
+      const transaction = txDoc.data();
+      if (!transaction) throw new BadRequestException('Transaction data error');
+
+      const userRef = this.firestore
+        .collection('users')
+        .doc(transaction.userId);
+      const userDoc = await t.get(userRef); // Optional: check existence?
+
+      if (userDoc.exists) {
+        const userData = userDoc.data();
+        let newBalance = Number(userData?.currentBalance || 0);
         if (transaction.type === TransactionType.INCOME) {
           newBalance -= Number(transaction.amount);
         } else {
           newBalance += Number(transaction.amount);
         }
-
-        await tx.user.update({
-          where: { id: user.id },
-          data: { currentBalance: newBalance },
-        });
+        t.update(userRef, { currentBalance: newBalance });
       }
 
-      return tx.transaction.delete({ where: { id } });
+      t.delete(txRef);
+      return transaction;
     });
   }
 }

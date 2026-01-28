@@ -6,17 +6,20 @@ import {
   Patch,
   Param,
   Delete,
+  Req,
 } from '@nestjs/common';
 import { GoalsService } from './goals.service';
 import { CreateGoalDto } from './dto/create-goal.dto';
 import { UpdateGoalDto } from './dto/update-goal.dto';
+import type { RequestWithUser } from '../auth/interfaces/request-with-user.interface';
 
 @Controller('goals')
 export class GoalsController {
   constructor(private readonly goalsService: GoalsService) {}
 
   @Post()
-  create(@Body() createGoalDto: CreateGoalDto) {
+  create(@Body() createGoalDto: CreateGoalDto, @Req() req: RequestWithUser) {
+    createGoalDto.userId = req.user.sub;
     return this.goalsService.create(createGoalDto);
   }
 

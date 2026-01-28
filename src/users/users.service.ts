@@ -1,54 +1,62 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { Firestore } from 'firebase-admin/firestore';
+import { User } from './entities/user.entity';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(@Inject('FIRESTORE') private firestore: Firestore) {}
+
+  private get collection() {
+    return this.firestore.collection('users');
+  }
 
   async create(createUserDto: CreateUserDto) {
-    return this.prisma.user.create({
-      data: createUserDto,
-    });
+    const docRef = this.collection.doc();
+    const userToCreate = {
+      id: docRef.id,
+      ...createUserDto,
+      currentBalance: 0,
+    };
+    await docRef.set(userToCreate);
+    return userToCreate;
   }
 
   async findAll() {
-    return this.prisma.user.findMany();
+    const snapshot = await this.collection.get();
+    return snapshot.docs.map((doc) => doc.data());
   }
 
   async findOne(id: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-    });
-    if (!user) throw new NotFoundException('User not found');
-    return user;
+    const doc = await this.collection.doc(id).get();
+    if (!doc.exists) throw new NotFoundException('User not found');
+    return doc.data();
   }
 
   async update(id: string, updateUserDto: UpdateUserDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-    });
-    if (!user) throw new NotFoundException('User not found');
-    return this.prisma.user.update({
-      where: { id },
-      data: updateUserDto,
-    });
+    const docRef = this.collection.doc(id);
+    const doc = await docRef.get();
+    if (!doc.exists) throw new NotFoundException('User not found');
+    await docRef.update({ ...updateUserDto });
+    const updated = await docRef.get();
+    return updated.data();
   }
 
   async remove(id: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-    });
-    if (!user) throw new NotFoundException('User not found');
-    return this.prisma.user.delete({
-      where: { id },
-    });
+    const docRef = this.collection.doc(id);
+    const doc = await docRef.get();
+    if (!doc.exists) throw new NotFoundException('User not found');
+    await docRef.delete();
+    return doc.data();
   }
 
-  async findByEmail(email: string) {
-    return this.prisma.user.findUnique({
-      where: { email },
-    });
+  async findByEmail(email: string): Promise<User | null> {
+    const snapshot = await this.collection
+      .where('email', '==', email)
+      .limit(1)
+      .get();
+    if (snapshot.empty) return null;
+    return snapshot.docs[0].data() as User;
   }
 }

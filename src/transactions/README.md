@@ -1,83 +1,40 @@
 # Transactions Module
 
-This module handles all financial transactions (incomes and expenses) and ensures the user's balance is kept in sync.
+This module enables adding income and expenses, automatically updating the user's balance.
 
-## Features
+## Backend Changes (migration to Firebase)
 
-- **Create Transaction**: Records a new transaction and automatically updates the user's `currentBalance`.
-- **Get All Transactions**: Retrieves all transactions for a specific user, ordered by date (newest first).
-- **Get Transaction by ID**: Retrieves details of a specific transaction.
-- **Update Transaction**: Modifies an existing transaction.
-  - **Logic**: Automatically recalculates the user's balance by reverting the old transaction's effect and applying the new one.
-- **Delete Transaction**: Removes a transaction.
-  - **Logic**: Automatically reverts the transaction's effect on the user's balance before deletion.
+- **Database**: Uses **Firestore**.
+- **Transactional Consistency**: Relies on `firestore.runTransaction` to ensure that creating/updating/deleting a transaction typically updates the User's `currentBalance` at the same time.
+- **Types**:
+  - `TransactionType` and `Frequency` are now handled as string Enums locally defined in the project.
 
-## Transaction Types
+## Enums
 
-- **INCOME**: Adds to the user's balance.
-- **EXPENSE**: Subtracts from the user's balance.
+### TransactionType
+- `INCOME`
+- `EXPENSE`
 
-## Frequencies
-
-- `UNIQUE`, `WEEKLY`, `MONTHLY`, `TRIMESTERLY`, `SEMESTERLY`, `ANNUAL`.
-- _Note_: Currently, the frequency field is informational. Automatic recurrence generation is not yet implemented.
+### Frequency
+- `UNIQUE`
+- `WEEKLY`
+- `MONTHLY`
+- `TRIMESTERLY`
+- `SEMESTERLY`
+- `ANNUAL`
 
 ## Endpoints
 
-- `POST /transactions`: Create a new transaction.
-- `GET /transactions?userId=:userId`: List transactions for a user.
+### `POST /transactions`
+Creates a transaction and updates user balance.
+- **Body**: `{ userId, title, amount, category, type, frequency, date? }`
 
-## JSON Payloads
+### `GET /transactions?userId=<id>`
+Fetches all transactions for a specific user.
+- **Returns**: Array of transactions, ordered by date descending.
 
-### Create Transaction
+### `PATCH /transactions/:id`
+Updates a transaction. Safely recalculates the user's balance by reverting the old amount and applying the new one.
 
-```json
-{
-  "title": "Salary",
-  "amount": 3000.0,
-  "category": "Income",
-  "type": "INCOME",
-  "frequency": "MONTHLY",
-  "userId": "user-uuid"
-}
-```
-
-### Success Response (Create)
-
-```json
-{
-  "id": "transaction-uuid",
-  "title": "Salary",
-  "amount": 3000.0,
-  "category": "Income",
-  "date": "2023-12-16T00:00:00.000Z",
-  "type": "INCOME",
-  "frequency": "MONTHLY",
-  "userId": "user-uuid"
-}
-```
-
-### List Transactions
-
-Query: `?userId=user-uuid`
-
-Response:
-
-```json
-[
-  {
-    "id": "transaction-uuid",
-    "title": "Salary",
-    "amount": 3000.0,
-    "category": "Income",
-    "date": "2023-12-16T00:00:00.000Z",
-    "type": "INCOME",
-    "frequency": "MONTHLY",
-    "userId": "user-uuid"
-  }
-]
-```
-
-```
-
-```
+### `DELETE /transactions/:id`
+Deletes a transaction and reverts its effect on the user's balance.
