@@ -1,6 +1,6 @@
 # Vibe Coach Backend
 
-This is the backend API for **Vibe Coach**, a financial tracking and coaching application. It is built with **NestJS**, **Prisma** (PostgreSQL), and integrates with **Google Gemini AI** for personalized financial advice.
+This is the backend API for **Vibe Coach**, a financial tracking and coaching application. It is built with **NestJS**, **Firebase**, and integrates with **Google Gemini AI** for personalized financial advice.
 
 ## Architecture
 
